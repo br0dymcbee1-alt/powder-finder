@@ -56,7 +56,7 @@ async function searchReddit(name) {
   const q = new URLSearchParams({ q: `"${alias(name)}"`, restrict_sr: '1', sort: 'new', t: 'week', limit: '25' });
   const tok = await redditToken();
   const url = tok ? `https://oauth.reddit.com/r/${SUBS}/search?${q}` : `https://www.reddit.com/r/${SUBS}/search.json?${q}`;
-  const r = await fetch(url, { headers: { 'User-Agent': UA, ...(tok ? { Authorization: 'Bearer ' + tok } : {}) } });
+  const r = await fetch(url, { headers: { 'User-Agent': UA, ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, signal: AbortSignal.timeout(10000) });
   if (!r.ok) throw new Error('Reddit returned ' + r.status + (tok ? '' : ' — set REDDIT_CLIENT_ID/SECRET'));
   const j = await r.json();
   return (j.data?.children || []).map(c => c.data);
@@ -109,7 +109,7 @@ const snowCache = new Map(); // station triplet -> { t, data }
 
 async function getStations() {
   if (stations && Date.now() - stationsAt < 24 * 3600e3) return stations;
-  const r = await fetch(`${AWDB}/stations?stationTriplets=*:*:SNTL&activeOnly=true`, { headers: { 'User-Agent': UA } });
+  const r = await fetch(`${AWDB}/stations?stationTriplets=*:*:SNTL&activeOnly=true`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(60000) });
   if (!r.ok) throw new Error('SNOTEL station list returned ' + r.status);
   const list = await r.json();
   stations = (Array.isArray(list) ? list : list.stations || []).filter(s => s.latitude != null && s.longitude != null);
@@ -146,7 +146,7 @@ async function stationData(triplets) {
   if (need.length) {
     const end = new Date(), begin = new Date(); begin.setDate(begin.getDate() - 7);
     const q = new URLSearchParams({ stationTriplets: need.join(','), elements: 'SNWD,WTEQ', duration: 'DAILY', beginDate: localDate(begin), endDate: localDate(end) });
-    const r = await fetch(`${AWDB}/data?${q}`, { headers: { 'User-Agent': UA } });
+    const r = await fetch(`${AWDB}/data?${q}`, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(20000) });
     if (!r.ok) throw new Error('SNOTEL data returned ' + r.status);
     const arr = await r.json();
     for (const st of arr) {

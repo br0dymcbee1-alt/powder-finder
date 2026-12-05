@@ -231,7 +231,7 @@ const serverOn=location.protocol!=='file:';
 
 // ---------- state ----------
 const today=ymd(new Date());
-let loc=store.get('pf.loc',null), span=store.get('pf.span','wknd'), results=[], current=null;
+let loc=store.get('pf.loc',null), span=store.get('pf.span','wknd'), results=[], current=null, runSeq=0;
 const wxCache=new Map(); // resort name -> {t, data}
 const dateEl=$('#start'); dateEl.value=today; dateEl.min=today;
 function syncDates(){dateEl.max=addDays(today,15-SPANS[span].days);if(dateEl.value>dateEl.max)dateEl.value=dateEl.max;if(dateEl.value<today)dateEl.value=today}
@@ -289,7 +289,7 @@ async function fetchObs(list){
   if(need.length){
     try{
       const q=need.map(r=>`${r.lat},${r.lon},${r.mid}`).join(';');
-      const get=async()=>(await fetch('/api/snow?r='+encodeURIComponent(q))).json();
+      const get=async()=>(await fetch('/api/snow?r='+encodeURIComponent(q),{signal:AbortSignal.timeout(25000)})).json();
       let arr=await get().catch(()=>null);
       if(!Array.isArray(arr)){await new Promise(ok=>setTimeout(ok,3000));arr=await get().catch(()=>null)} // a just-woken server can miss once
       if(Array.isArray(arr))need.forEach((r,i)=>obsCache.set(r.name,arr[i]||null));
@@ -353,14 +353,26 @@ async function run(){
   if(reach.length<3){reach=cands.slice(0,6);stretched=true}
   reach=reach.slice(0,40);
   const usePast=start<=addDays(today,1);
+  const runId=++runSeq;
+  const obsP=fetchObs(reach); // measured snow loads alongside; the ranking doesn't wait for it
+  let pairs;
   try{
-    const [pairs,obs]=await Promise.all([fetchWx(reach),fetchObs(reach)]);
-    results=pairs.map(([r,d])=>analyze(r,d,win,pre,sp,obs[r.name],usePast)).filter(Boolean).sort((a,b)=>b.score-a.score);
+    pairs=await fetchWx(reach);
+    results=pairs.map(([r,d])=>analyze(r,d,win,pre,sp,obsCache.get(r.name)||null,usePast)).filter(Boolean).sort((a,b)=>b.score-a.score);
   }catch(e){status('Could not load forecasts. '+e.message);return}
   if(!results.length){status('No forecasts came back for those dates. Try a closer start date.');return}
   const pl=passes.length?` on ${passes.map(p=>PASSES[p]).join(' or ')}`:'';
   status(`${results.length} resorts${pl} within ${stretched?'reach (nothing was inside your drive limit, so these are the closest)':'about '+fmtH(sp.drive)+' of '+loc.name}, ${win.length>1?dayLab(win[0])+' to '+dayLab(win.at(-1)):dayLab(win[0])}.`);
-  render(); chatterTop();
+  render();
+  const obs=await obsP;
+  if(runId!==runSeq)return; // a newer search started meanwhile
+  if(Object.values(obs).some(Boolean)){
+    const chats=new Map(results.map(x=>[x.r.name,x.chat]));
+    results=pairs.map(([r,d])=>analyze(r,d,win,pre,sp,obs[r.name],usePast)).filter(Boolean);
+    results.forEach(x=>{x.chat=chats.get(x.r.name)||null});
+    results.sort((a,b)=>b.score-a.score); render();
+  }
+  chatterTop();
 }
 
 // ---------- render ----------
