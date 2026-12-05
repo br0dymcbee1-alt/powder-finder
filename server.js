@@ -220,4 +220,7 @@ http.createServer(async (req, res) => {
     return fs.createReadStream(path.join(__dirname, 'index.html')).pipe(res);
   }
   res.statusCode = 404; res.end('Not found');
-}).listen(PORT, '0.0.0.0', () => console.log(`Powder Finder running on port ${PORT} (open http://localhost:${PORT} locally)`));
+}).listen(PORT, '0.0.0.0', () => {
+  console.log(`Powder Finder running on port ${PORT} (open http://localhost:${PORT} locally)`);
+  getStations().catch(e => console.log('SNOTEL station list will retry on first use:', e.message)); // warm up after a cold start
+});

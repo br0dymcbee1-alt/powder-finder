@@ -289,7 +289,9 @@ async function fetchObs(list){
   if(need.length){
     try{
       const q=need.map(r=>`${r.lat},${r.lon},${r.mid}`).join(';');
-      const arr=await (await fetch('/api/snow?r='+encodeURIComponent(q))).json();
+      const get=async()=>(await fetch('/api/snow?r='+encodeURIComponent(q))).json();
+      let arr=await get().catch(()=>null);
+      if(!Array.isArray(arr)){await new Promise(ok=>setTimeout(ok,3000));arr=await get().catch(()=>null)} // a just-woken server can miss once
       if(Array.isArray(arr))need.forEach((r,i)=>obsCache.set(r.name,arr[i]||null));
     }catch(e){/* measured data is a bonus; rank on forecasts alone */}
   }
