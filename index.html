@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Powder Finder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a ski-patrol board at 6am — terse, confident, numbers first.
+   IDEA: the trail sign + the morning snow report chalkboard.
+   PICTURE: the #1 pick's day-by-day snowfall with every model's range drawn as a whisker.
+   COLOUR and TYPE: snow white, trail-sign blue, patrol red accent; Barlow Condensed signage over Barlow.
+   LAYOUT: blue control band, hero pick, ranked board, slide-out detail sheet. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f8fa,#0b131a);--card:light-dark(#fff,#111c25);--ink:light-dark(#0f1b26,#e7eef4);--mute:light-dark(#5b6b78,#93a3b0);--line:light-dark(#dde5eb,#203040);--sign:#1b4f9c;--sign2:light-dark(#e6eef9,#16283d);--red:#d3262b;--blue:light-dark(#1b5fc8,#6aa6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,input{font:inherit;font-size:16px}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--sign);color:#fff}
+.top h1{font-size:clamp(40px,6vw,64px)}
+.titlerow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.titlerow .ghost{margin-left:auto}
+#sharemsg{font-size:14px;color:#d6e3f5;overflow-wrap:anywhere}
+.top p{max-width:62ch;margin:.4em 0 0;color:#d6e3f5}
+form{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) minmax(0,.7fr) auto;gap:16px;margin-top:28px;align-items:end}
+.f label,.f .lab{display:block;font-size:13px;font-weight:600;color:#cfe0f7;margin-bottom:6px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.top input[type=text],.top input[type=date]{height:44px;border:0;border-radius:6px;padding:0 12px;background:#fff;color:#0f1b26;flex:1 1 140px}
+.ghost{height:44px;border:1.5px solid #9dbbe6;background:transparent;color:#fff;border-radius:6px;padding:0 12px;white-space:nowrap}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:#123c78;border-radius:8px;padding:4px}
+.seg label{margin:0;flex:1 1 auto}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg span{display:block;text-align:center;min-height:36px;line-height:36px;padding:0 10px;border-radius:5px;color:#d6e3f5;font-weight:600;white-space:nowrap}
+.seg input:checked+span{background:#fff;color:var(--sign)}
+.seg input:focus-visible+span{outline:3px solid var(--red)}
+.go{height:44px;border:0;border-radius:6px;background:var(--red);color:#fff;font-weight:600;padding:0 22px;white-space:nowrap}
+#where{margin-top:14px;font-size:14px;color:#d6e3f5;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.passes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:18px;font-size:14px;color:#d6e3f5}
+.passes #passlab{font-weight:600;color:#cfe0f7;margin-right:4px}
+.passes input{position:absolute;opacity:0;width:1px;height:1px}
+.passes label span{display:block;min-height:36px;line-height:34px;padding:0 12px;border:1.5px solid #9dbbe6;border-radius:18px;font-weight:600;cursor:pointer}
+.passes input:checked+span{background:#fff;color:var(--sign);border-color:#fff}
+.passes input:focus-visible+span{outline:3px solid var(--red)}
+.passes small{color:#b9cde9}
+#places button{height:36px;border:0;border-radius:5px;background:#fff;color:var(--sign);padding:0 10px}
+@media(max-width:900px){form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:600px){form{grid-template-columns:minmax(0,1fr)}.go{width:100%}}
+</style>
+<header class="band top"><div class="wrap">
+  <div class="titlerow"><h1>Powder Finder</h1><button type="button" class="ghost" id="share" hidden>Share</button><span id="sharemsg" aria-live="polite"></span></div>
+  <p>Six forecast models, measured snow from mountain weather stations, the National Weather Service and what skiers are posting, ranked by what's reachable on your pass in the time you've got.</p>
+  <form id="ctl" autocomplete="off">
+    <div class="f">
+      <label for="q">Starting from</label>
+      <div class="row">
+        <input id="q" type="text" placeholder="City or town">
+        <button type="button" class="ghost" id="find">Find</button>
+        <button type="button" class="ghost" id="geo">Use my location</button>
+      </div>
+    </div>
+    <div class="f">
+      <span class="lab" id="spanlab">Time you have</span>
+      <div class="seg" role="radiogroup" aria-labelledby="spanlab">
+        <label><input type="radio" name="span" value="half"><span>Half day</span></label>
+        <label><input type="radio" name="span" value="day"><span>1 day</span></label>
+        <label><input type="radio" name="span" value="wknd"><span>2 days</span></label>
+        <label><input type="radio" name="span" value="long"><span>3–4 days</span></label>
+        <label><input type="radio" name="span" value="week"><span>A week</span></label>
+      </div>
+    </div>
+    <div class="f"><label for="start">First ski day</label><input id="start" type="date"></div>
+    <button class="go" type="submit">Rank resorts</button>
+  </form>
+  <div class="passes" role="group" aria-labelledby="passlab">
+    <span id="passlab">My passes</span>
+    <label><input type="checkbox" value="I"><span>Ikon</span></label>
+    <label><input type="checkbox" value="E"><span>Epic</span></label>
+    <label><input type="checkbox" value="D"><span>Indy</span></label>
+    <label><input type="checkbox" value="M"><span>Mountain Collective</span></label>
+    <small>None ticked shows every resort.</small>
+  </div>
+  <div id="where"><span id="locname">No starting point yet.</span><span id="places" class="row"></span></div>
+</div></header>
+
+<style>
+#status{color:var(--mute);min-height:1.5em;margin-bottom:16px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,3vw,40px);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(18px,3vw,32px);margin-bottom:28px}
+.tag{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:13px;border-radius:4px;padding:2px 8px}
+.hero h2{font-size:clamp(34px,4.6vw,52px);margin:10px 0 4px}
+.meta{color:var(--mute);font-size:15px}
+.big{display:flex;align-items:baseline;gap:10px;margin:18px 0 6px;flex-wrap:wrap}
+.big .num{font-size:clamp(56px,8vw,88px);color:var(--blue)}
+.why{margin:12px 0 0;padding-left:1.1em}
+.why li{margin:2px 0}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{font-size:13px;color:var(--mute);margin-top:6px}
+.open{margin-top:16px;height:44px;border:1.5px solid var(--blue);background:transparent;color:var(--blue);border-radius:6px;padding:0 16px;font-weight:600}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}.fig{min-height:240px}}
+</style>
+<main class="band"><div class="wrap">
+  <div id="status" aria-live="polite">Pick a starting point, then hit Rank resorts.</div>
+  <section id="hero"></section>
+
+<style>
+.board h3{font-size:28px;margin-bottom:10px}
+#list{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink)}
+#list li{border-bottom:1px solid var(--line)}
+#list button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:44px minmax(0,1.6fr) repeat(5,minmax(0,.65fr)) minmax(0,1fr);gap:12px;align-items:center;width:100%;padding:12px 6px;min-height:56px}
+#list button:hover{background:var(--sign2)}
+#list button:focus-visible{outline:3px solid var(--red)}
+.rk{font-family:"Barlow Condensed";font-weight:700;font-size:28px;color:var(--mute)}
+.nm b{display:block;font-weight:600}
+.nm small,.c small{color:var(--mute);font-size:13px;display:block}
+.c{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue)}
+.chat{font-size:13px;color:var(--mute)}
+.chat.pos{color:#1f8a4c}.chat.neg{color:var(--red)}
+.head{font-size:13px;color:var(--mute);font-weight:600}
+.head button{cursor:default!important}
+@media(max-width:760px){#list button{grid-template-columns:36px minmax(0,1fr) auto;row-gap:2px}.hide-s{display:none}.sc{grid-column:2/4}}
+</style>
+  <section class="board" id="boardwrap" hidden>
+    <h3>The board</h3>
+    <ol id="list"></ol>
+  </section>
+</div></main>
+
+<style>
+#sheet{position:fixed;inset:0 0 0 auto;width:min(640px,100%);background:var(--card);border-left:1px solid var(--line);box-shadow:-20px 0 40px rgb(0 0 0/.18);overflow-y:auto;padding:24px;transform:translateX(105%);transition:transform .25s ease;z-index:10}
+#sheet.on{transform:none}
+#sheet h2{font-size:36px;padding-right:56px}
+#x{position:absolute;top:16px;right:16px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:22px}
+#sheet h4{font-family:"Barlow Condensed";font-size:22px;margin:26px 0 8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr.med td{font-weight:600;border-top:2px solid var(--ink)}
+.per{margin:0 0 10px}.per b{display:block}
+.post{display:block;padding:8px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none}
+.post small{color:var(--mute)}
+pre{white-space:pre-wrap;font-size:13px;background:var(--bg);padding:12px;border-radius:6px;max-height:420px;overflow:auto}
+.note{color:var(--mute);font-size:14px}
+</style>
+<aside id="sheet" aria-hidden="true" aria-labelledby="sname">
+  <button id="x" aria-label="Close">×</button>
+  <h2 id="sname"></h2>
+  <div class="meta" id="smeta"></div>
+  <h4>Snowfall by model (inches)</h4>
+  <div class="scroll" id="stable"></div>
+  <h4>Measured on the ground</h4>
+  <div id="sobs" class="note"></div>
+  <h4>National Weather Service</h4>
+  <div id="snws" class="note">Loading…</div>
+  <h4>What people are saying</h4>
+  <div id="schat" class="note">Loading…</div>
+</aside>
+
+<style>
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer p{max-width:80ch;margin:.4em 0}
+footer a{color:var(--blue)}
+</style>
+<footer class="band"><div class="wrap">
+  <p>Forecasts: <a href="https://open-meteo.com/">Open-Meteo</a> (GFS/HRRR, ECMWF, ICON, GEM, UKMO, JMA, run at each resort's mid-mountain elevation) and the <a href="https://www.weather.gov/">National Weather Service</a> for US resorts. Chatter: recent Reddit posts, read through the local server.</p>
+  <p>Measured snow: the nearest <a href="https://www.nrcs.usda.gov/programs-initiatives/sswsf-snow-survey-and-water-supply-forecasting-program">USDA SNOTEL</a> station within 25 miles, US resorts only. Stations sit in clearings, not on the slopes, so treat them as a guide to the resort's own report. Passes reflect the 2026–27 lineups; Mountain Collective, Ikon bonus mountains and Epic partners like Telluride come with limited days.</p>
+  <p>Drive times are straight-line distance stretched for mountain roads, not routed. Resort coordinates are approximate. Always check the resort's own report and your local avalanche center before you go.</p>
+</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- Data sources ----------
+// Every model Open-Meteo runs here becomes one "vote". Add or remove freely.
+const MODELS=[['gfs_seamless','GFS/HRRR'],['ecmwf_ifs025','ECMWF'],['icon_seamless','ICON'],['gem_seamless','GEM'],['ukmo_seamless','UKMO'],['jma_seamless','JMA']];
+const DAILY=['snowfall_sum','rain_sum','temperature_2m_max','temperature_2m_min','wind_gusts_10m_max'];
+const SPANS={half:{days:1,drive:1.5},day:{days:1,drive:3},wknd:{days:2,drive:6},long:{days:4,drive:10},week:{days:7,drive:15}};
+const CANADA=new Set(['BC','AB','QC']);
+// [name, region, lat, lon, base ft, summit ft, passes] (coordinates approximate)
+// Passes for 2026–27: I = Ikon, E = Epic, D = Indy, M = Mountain Collective. Lineups change every spring; update here.
+const PASSES={I:'Ikon',E:'Epic',D:'Indy',M:'Mtn Collective'};
+const RAW=[
+['Mt. Baker','WA',48.857,-121.665,3500,5089,''],['Stevens Pass','WA',47.745,-121.089,4061,5845,'E'],['Crystal Mountain','WA',46.935,-121.474,4400,7012,'I'],['Summit at Snoqualmie','WA',47.424,-121.414,3000,5420,'I'],['White Pass','WA',46.637,-121.391,4500,6500,'D'],['Mission Ridge','WA',47.292,-120.399,4570,6820,''],['49 Degrees North','WA',48.303,-117.563,3923,5774,'D'],['Mt. Spokane','WA',47.922,-117.112,3818,5883,''],
+['Whistler Blackcomb','BC',50.115,-122.949,2214,7494,'E'],['Cypress Mountain','BC',49.396,-123.204,3000,4720,'I'],['Sun Peaks','BC',50.884,-119.882,3930,6824,'IM'],['Big White','BC',49.722,-118.929,4950,7606,'D'],['Silver Star','BC',50.359,-119.062,3780,6280,'I'],['Revelstoke','BC',50.958,-118.164,1680,7300,'IM'],['Red Mountain','BC',49.102,-117.819,3888,6807,'I'],['Whitewater','BC',49.443,-117.146,5400,6700,''],['Kicking Horse','BC',51.297,-117.048,3900,8033,'E'],['Fernie','BC',49.463,-115.087,3500,6316,'E'],
+['Lake Louise','AB',51.443,-116.162,5400,8650,'IM'],['Sunshine Village','AB',51.078,-115.782,5440,8954,'IM'],
+['Mt. Bachelor','OR',43.979,-121.689,5700,9065,'I'],['Timberline','OR',45.331,-121.711,4850,8540,''],['Mt. Hood Meadows','OR',45.331,-121.665,4523,7300,'D'],
+['Schweitzer','ID',48.368,-116.623,4700,6400,'I'],['Silver Mountain','ID',47.497,-116.120,4100,6300,'D'],['Lookout Pass','ID',47.456,-115.697,4150,5650,''],['Brundage','ID',45.005,-116.155,5882,7640,'D'],['Tamarack','ID',44.671,-116.124,4900,7700,'ID'],['Bogus Basin','ID',43.764,-116.102,5800,7582,''],['Sun Valley','ID',43.672,-114.402,5750,9150,'IM'],
+['Grand Targhee','WY',43.789,-110.958,7851,10230,'M'],['Jackson Hole','WY',43.587,-110.828,6311,10450,'IM'],
+['Big Sky','MT',45.284,-111.401,6800,11166,'IM'],['Bridger Bowl','MT',45.817,-110.897,6100,8700,''],['Whitefish','MT',48.483,-114.355,4464,6817,''],['Red Lodge','MT',45.191,-109.336,7016,9416,'D'],
+['Alta','UT',40.588,-111.638,8530,11068,'IM'],['Snowbird','UT',40.581,-111.657,7760,11000,'IM'],['Brighton','UT',40.598,-111.583,8755,10500,'I'],['Solitude','UT',40.620,-111.592,7988,10488,'I'],['Park City','UT',40.651,-111.508,6800,10000,'E'],['Deer Valley','UT',40.637,-111.478,6570,9570,'I'],['Snowbasin','UT',41.216,-111.857,6391,9350,'IM'],['Powder Mountain','UT',41.379,-111.781,6900,9422,''],['Beaver Mountain','UT',41.968,-111.544,7200,8800,'D'],
+['Vail','CO',39.606,-106.355,8120,11570,'E'],['Beaver Creek','CO',39.604,-106.517,8100,11440,'E'],['Breckenridge','CO',39.480,-106.067,9600,12998,'E'],['Keystone','CO',39.605,-105.954,9280,12408,'E'],['Arapahoe Basin','CO',39.642,-105.872,10780,13050,'I'],['Copper Mountain','CO',39.502,-106.151,9712,12313,'I'],['Loveland','CO',39.680,-105.898,10800,13010,'D'],['Winter Park','CO',39.887,-105.763,9000,12060,'I'],['Steamboat','CO',40.457,-106.804,6900,10568,'I'],['Aspen Snowmass','CO',39.209,-106.950,8104,12510,'IM'],['Crested Butte','CO',38.899,-106.965,9375,12162,'E'],['Monarch','CO',38.512,-106.332,10790,11952,''],['Telluride','CO',37.937,-107.846,8725,13150,'E'],['Wolf Creek','CO',37.472,-106.793,10300,11904,''],
+['Taos','NM',36.596,-105.454,9207,12481,'IM'],
+['Palisades Tahoe','CA',39.196,-120.235,6200,9050,'I'],['Sugar Bowl','CA',39.304,-120.334,6883,8383,'M'],['Northstar','CA',39.274,-120.121,6330,8610,'E'],['Heavenly','CA',38.935,-119.940,6540,10067,'E'],['Kirkwood','CA',38.685,-120.065,7800,9876,'E'],['Mt. Rose','NV',39.315,-119.885,7900,9700,''],['Mammoth Mountain','CA',37.630,-119.033,7953,11053,'I'],
+['Alyeska','AK',60.970,-149.098,250,2750,'I'],
+['Killington','VT',43.626,-72.797,1165,4241,'I'],['Stowe','VT',44.530,-72.781,1559,3719,'E'],['Sugarbush','VT',44.136,-72.894,1483,4083,'I'],['Jay Peak','VT',44.937,-72.505,1815,3968,'D'],['Whiteface','NY',44.366,-73.903,1220,4650,'M'],['Sugarloaf','ME',45.054,-70.309,1417,4237,'IM'],['Mont Tremblant','QC',46.214,-74.585,870,2871,'I']
+];
+const RESORTS=RAW.map(([name,region,lat,lon,base,top,pass])=>({name,region,lat,lon,base,top,pass,mid:Math.round((base+top)/2)}));
+const passNames=r=>[...r.pass].map(c=>PASSES[c]).join(' · ');
+
+// ---------- helpers ----------
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseYmd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const dayLab=(s,short)=>parseYmd(s).toLocaleDateString(undefined,short?{weekday:'short'}:{weekday:'short',month:'short',day:'numeric'});
+const median=a=>{if(!a.length)return null;const s=[...a].sort((x,y)=>x-y),k=s.length>>1;return s.length%2?s[k]:(s[k-1]+s[k])/2};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const inch=v=>v==null?'–':v<0.05?'0″':(v<10?v.toFixed(1):Math.round(v))+'″';
+function miles(a,b,c,d){const r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b);const h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*3958.8*Math.asin(Math.sqrt(h))}
+const driveHrs=mi=>mi*1.3/50+0.25; // road-winding factor, ~50 mph average, + parking
+const fmtH=h=>{const m=Math.round(h*60);return m<60?`${m} min`:`${Math.floor(m/60)}h ${pad(m%60)}m`};
+const status=t=>{$('#status').textContent=t};
+const serverOn=location.protocol!=='file:';
+
+// ---------- state ----------
+const today=ymd(new Date());
+let loc=store.get('pf.loc',null), span=store.get('pf.span','wknd'), results=[], current=null;
+const wxCache=new Map(); // resort name -> {t, data}
+const dateEl=$('#start'); dateEl.value=today; dateEl.min=today;
+function syncDates(){dateEl.max=addDays(today,15-SPANS[span].days);if(dateEl.value>dateEl.max)dateEl.value=dateEl.max;if(dateEl.value<today)dateEl.value=today}
+document.querySelectorAll('input[name=span]').forEach(r=>{r.checked=r.value===span;r.addEventListener('change',()=>{span=r.value;store.set('pf.span',span);syncDates()})});
+syncDates();
+let passes=store.get('pf.passes',[]);
+document.querySelectorAll('.passes input').forEach(c=>{c.checked=passes.includes(c.value);c.addEventListener('change',()=>{
+  passes=[...document.querySelectorAll('.passes input:checked')].map(x=>x.value);store.set('pf.passes',passes);if(loc&&results.length)run()})});
+const obsCache=new Map(); // resort name -> measured snow from nearest SNOTEL (or null)
+function showLoc(){$('#locname').textContent=loc?`Starting from ${loc.name}`:'No starting point yet.'}
+showLoc();
+
+// ---------- location ----------
+$('#geo').addEventListener('click',()=>{
+  if(!navigator.geolocation){status('This browser has no location access. Type a town instead.');return}
+  status('Asking your browser for your location…');
+  navigator.geolocation.getCurrentPosition(p=>{loc={name:'your current location',lat:p.coords.latitude,lon:p.coords.longitude};store.set('pf.loc',loc);showLoc();run()},
+    e=>status('Location was blocked ('+e.message+'). Type a town instead.'),{timeout:15000,maximumAge:600000});
+});
+async function findPlace(){
+  const q=$('#q').value.trim(); if(!q)return;
+  $('#places').textContent='Searching…';
+  try{
+    const j=await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=5&language=en&name='+encodeURIComponent(q))).json();
+    const list=j.results||[];
+    if(!list.length){$('#places').textContent='No match. Try a bigger town nearby.';return}
+    $('#places').innerHTML=list.map((p,i)=>`<button type="button" data-i="${i}">${esc([p.name,p.admin1,p.country_code].filter(Boolean).join(', '))}</button>`).join('');
+    $('#places').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{const p=list[+b.dataset.i];loc={name:[p.name,p.admin1].filter(Boolean).join(', '),lat:p.latitude,lon:p.longitude};store.set('pf.loc',loc);$('#places').textContent='';showLoc();run()}));
+  }catch(e){$('#places').textContent='Search failed: '+e.message}
+}
+$('#find').addEventListener('click',findPlace);
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findPlace()}});
+$('#ctl').addEventListener('submit',e=>{e.preventDefault();run()});
+
+// ---------- weather ----------
+async function fetchWx(list){
+  const need=list.filter(r=>{const c=wxCache.get(r.name);return !c||Date.now()-c.t>30*60e3});
+  for(let i=0;i<need.length;i+=20){
+    const chunk=need.slice(i,i+20);
+    const p=new URLSearchParams({latitude:chunk.map(r=>r.lat).join(','),longitude:chunk.map(r=>r.lon).join(','),elevation:chunk.map(r=>Math.round(r.mid*0.3048)).join(','),
+      daily:DAILY.join(','),models:MODELS.map(m=>m[0]).join(','),past_days:3,forecast_days:16,timezone:'auto',temperature_unit:'fahrenheit',wind_speed_unit:'mph',precipitation_unit:'inch'});
+    status(`Pulling ${MODELS.length} forecast models… (${Math.min(i+20,need.length)} of ${need.length} resorts)`);
+    const res=await fetch('https://api.open-meteo.com/v1/forecast?'+p);
+    if(!res.ok)throw new Error('Open-Meteo said '+res.status+': '+(await res.text()).slice(0,160));
+    let j=await res.json(); if(!Array.isArray(j))j=[j];
+    j.forEach((d,k)=>wxCache.set(chunk[k].name,{t:Date.now(),data:d}));
+  }
+  return list.map(r=>[r,wxCache.get(r.name)?.data]).filter(x=>x[1]);
+}
+
+// Measured snow: server.js finds the nearest SNOTEL station (USDA automated snow site) to each resort.
+async function fetchObs(list){
+  if(!serverOn)return {};
+  const need=list.filter(r=>!obsCache.has(r.name)&&!CANADA.has(r.region));
+  if(need.length){
+    try{
+      const q=need.map(r=>`${r.lat},${r.lon},${r.mid}`).join(';');
+      const arr=await (await fetch('/api/snow?r='+encodeURIComponent(q))).json();
+      if(Array.isArray(arr))need.forEach((r,i)=>obsCache.set(r.name,arr[i]||null));
+    }catch(e){/* measured data is a bonus; rank on forecasts alone */}
+  }
+  const m={}; list.forEach(r=>{m[r.name]=obsCache.get(r.name)||null}); return m;
+}
+
+function analyze(r,d,win,pre,sp,ob,usePast){
+  const t=d.daily?.time||[]; const ix=ds=>ds.map(x=>t.indexOf(x));
+  const wi=ix(win), pi=ix(pre), all=ix([...pre,...win]);
+  if(wi.some(i=>i<0))return null;
+  const per=MODELS.map(([m,label])=>{
+    const g=k=>d.daily[k+'_'+m]; const sn=g('snowfall_sum'); if(!sn)return null;
+    const vals=(arr,ii)=>ii.map(i=>i<0||!arr?null:arr[i]);
+    const w=vals(sn,wi); if(w.some(v=>v==null))return null; // model doesn't reach this far out
+    const sum=a=>a.reduce((s,v)=>s+(v||0),0), nn=a=>a.filter(v=>v!=null);
+    const hi=nn(vals(g('temperature_2m_max'),wi)), lo=nn(vals(g('temperature_2m_min'),wi)), gu=nn(vals(g('wind_gusts_10m_max'),wi));
+    return {m,label,win:sum(w),pre:sum(vals(sn,pi)),rain:sum(vals(g('rain_sum'),wi)),
+      hi:hi.length?hi.reduce((a,b)=>a+b)/hi.length:null,lo:lo.length?Math.min(...lo):null,gust:gu.length?Math.max(...gu):null,days:vals(sn,all)};
+  }).filter(Boolean);
+  if(!per.length)return null;
+  const med=k=>median(per.map(p=>p[k]).filter(v=>v!=null));
+  const snow=med('win'),rain=med('rain'),hi=med('hi'),lo=med('lo'),gust=med('gust');
+  // Prior 3 days: use what the station actually measured when those days are in the past.
+  let recent=med('pre'), measured=false;
+  if(ob&&ob.new72!=null&&usePast){recent=ob.new72;measured=true}
+  const depth=ob?.depth??null;
+  const thin=depth==null?1:depth<12?0.6:depth<24?0.8:depth<36?0.92:1;
+  const lo_=Math.min(...per.map(p=>p.win)),hi_=Math.max(...per.map(p=>p.win));
+  const conf=clamp(1-(hi_-lo_)/(snow+4)*0.5,0.6,1);
+  const warm=hi!=null&&hi>34?Math.max(0.55,1-(hi-34)*0.04):1;
+  const wet=rain>0.1?Math.max(0.5,1-rain*0.8):1;
+  const windy=gust!=null&&gust>45?Math.max(0.6,1-(gust-45)*0.015):1;
+  const frigid=lo!=null&&lo<-5?0.9:1;
+  const travel=1-0.45*clamp(r.drive/sp.drive,0,1.5);
+  const score=(8+3*snow+1.5*recent)*warm*wet*windy*frigid*thin*(0.85+0.15*conf)*travel;
+  const why=[];
+  why.push(`${inch(snow)} forecast across your ${win.length>1?win.length+' days':'day'} (median of ${per.length} models)`);
+  if(ob)why.push(`Measured: ${inch(depth)} on the ground, ${inch(ob.new72)} new in the last 3 days at ${ob.station.name} (${ob.station.mi} mi away, ${Number(ob.station.elev||0).toLocaleString()} ft)`);
+  else if(recent>=1)why.push(`${inch(recent)} forecast for the 3 days before`);
+  if(thin<1)why.push(`Thin base for this time of year: expect rocks and closed terrain`);
+  why.push(conf>0.85?'Models mostly agree':`Models disagree: anywhere from ${inch(lo_)} to ${inch(hi_)}`);
+  if(warm<1)why.push(`Warm: highs around ${Math.round(hi)}°F, expect heavy or slushy snow`);
+  if(wet<1)why.push(`Rain likely: about ${rain.toFixed(2)}″`);
+  if(windy<1)why.push(`Gusts to ${Math.round(gust)} mph, upper lifts could go on wind hold`);
+  if(frigid<1)why.push(`Cold: lows near ${Math.round(lo)}°F`);
+  const chart=[...pre,...win].map((ds,j)=>{const v=per.map(p=>p.days[j]).filter(x=>x!=null);return {ds,inWin:j>=pre.length,med:median(v),min:v.length?Math.min(...v):null,max:v.length?Math.max(...v):null}});
+  return {r,per,snow,recent,measured,ob,depth,rain,hi,lo,gust,range:[lo_,hi_],conf,score,raw:score,why,chart,win,pre,chat:null};
+}
+
+// ---------- run ----------
+async function run(){
+  if(!loc){status('Pick a starting point first: type a town or use your location.');return}
+  const sp=SPANS[span], start=dateEl.value||today;
+  const win=[...Array(sp.days)].map((_,i)=>addDays(start,i)), pre=[3,2,1].map(i=>addDays(start,-i));
+  const onPass=r=>!passes.length||passes.some(p=>r.pass.includes(p));
+  const cands=RESORTS.filter(onPass).map(r=>{const mi=miles(loc.lat,loc.lon,r.lat,r.lon);return {...r,mi,drive:driveHrs(mi)}}).sort((a,b)=>a.drive-b.drive);
+  if(!cands.length){status('No resorts in this app are on those passes.');return}
+  let reach=cands.filter(r=>r.drive<=sp.drive), stretched=false;
+  if(reach.length<3){reach=cands.slice(0,6);stretched=true}
+  reach=reach.slice(0,40);
+  const usePast=start<=addDays(today,1);
+  try{
+    const [pairs,obs]=await Promise.all([fetchWx(reach),fetchObs(reach)]);
+    results=pairs.map(([r,d])=>analyze(r,d,win,pre,sp,obs[r.name],usePast)).filter(Boolean).sort((a,b)=>b.score-a.score);
+  }catch(e){status('Could not load forecasts. '+e.message);return}
+  if(!results.length){status('No forecasts came back for those dates. Try a closer start date.');return}
+  const pl=passes.length?` on ${passes.map(p=>PASSES[p]).join(' or ')}`:'';
+  status(`${results.length} resorts${pl} within ${stretched?'reach (nothing was inside your drive limit, so these are the closest)':'about '+fmtH(sp.drive)+' of '+loc.name}, ${win.length>1?dayLab(win[0])+' to '+dayLab(win.at(-1)):dayLab(win[0])}.`);
+  render(); chatterTop();
+}
+
+// ---------- render ----------
+let ro=null;
+function render(){
+  const top=results[0], best=top.score;
+  $('#hero').innerHTML=`<div class="hero">
+    <div><span class="tag">Best bet</span><h2>${esc(top.r.name)}</h2>
+      <div class="meta">${esc(top.r.region)} · about ${fmtH(top.r.drive)} drive · ${Math.round(top.r.mi)} mi${top.r.pass?' · '+esc(passNames(top.r)):''}</div>
+      <div class="big"><span class="num">${inch(top.snow)}</span><span>expected in your window</span></div>
+      <ul class="why">${top.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>
+      <div id="herochat" class="chat"></div>
+      <button class="open" data-i="0">Every model, NWS and posts</button></div>
+    <div><div class="fig"><svg id="hchart" role="img" aria-label="Daily snowfall at ${esc(top.r.name)}, median and model range"></svg></div>
+      <div class="legend">Bars: median of the models. Whiskers: lowest to highest model. Faded days: the 3 days before you arrive.</div></div></div>`;
+  $('#hero .open').addEventListener('click',()=>openSheet(0));
+  const svg=$('#hchart'); if(ro)ro.disconnect(); ro=new ResizeObserver(()=>drawChart(svg,top.chart)); ro.observe(svg);
+  $('#boardwrap').hidden=false;
+  $('#list').innerHTML=`<li class="head" aria-hidden="true"><button tabindex="-1"><span></span><span>Resort</span><span class="c">Window</span><span class="c hide-s">Prior 3 days</span><span class="c hide-s">Base</span><span class="c hide-s">Highs</span><span class="c hide-s">Gusts</span><span class="hide-s">Score</span></button></li>`+
+    results.map((x,i)=>`<li><button data-i="${i}"><span class="rk">${i+1}</span>
+    <span class="nm"><b>${esc(x.r.name)}</b><small>${esc(x.r.region)} · ${fmtH(x.r.drive)}${x.r.pass?' · '+esc(passNames(x.r)):''}</small><span class="chat" data-c="${i}">${chatText(x)}</span></span>
+    <span class="c"><b>${inch(x.snow)}</b><small>${inch(x.range[0])}–${inch(x.range[1])}</small></span>
+    <span class="c hide-s">${inch(x.recent)}<small>${x.measured?'measured':'forecast'}</small></span>
+    <span class="c hide-s">${x.depth==null?'–':inch(x.depth)}</span>
+    <span class="c hide-s">${x.hi==null?'–':Math.round(x.hi)+'°F'}</span>
+    <span class="c hide-s">${x.gust==null?'–':Math.round(x.gust)+' mph'}</span>
+    <span class="sc"><span class="bar"><i style="width:${Math.max(4,x.score/best*100).toFixed(0)}%"></i></span></span></button></li>`).join('');
+  $('#list').querySelectorAll('button[data-i]').forEach(b=>b.addEventListener('click',()=>openSheet(+b.dataset.i)));
+  $('#herochat').textContent=chatText(top);
+}
+
+function drawChart(svg,chart){
+  const W=svg.clientWidth,H=svg.clientHeight; if(!W||!H)return;
+  const narrow=W<520, padL=8,padB=34,padT=26, n=chart.length, cw=(W-padL*2)/n;
+  const max=Math.max(1,...chart.map(c=>c.max||0))*1.15, y=v=>padT+(H-padT-padB)*(1-v/max);
+  let s=`<line x1="${padL}" x2="${W-padL}" y1="${y(0)}" y2="${y(0)}" stroke="currentColor" opacity=".35"/>`;
+  chart.forEach((c,i)=>{
+    const x=padL+i*cw, bw=Math.min(54,cw*0.56), bx=x+(cw-bw)/2, col=c.inWin?'var(--blue)':'var(--mute)', op=c.inWin?1:.45;
+    if(c.med!=null){
+      s+=`<rect x="${bx}" y="${y(c.med)}" width="${bw}" height="${Math.max(0,y(0)-y(c.med))}" rx="3" fill="${col}" opacity="${op}"/>`;
+      if(c.max>c.min)s+=`<line x1="${x+cw/2}" x2="${x+cw/2}" y1="${y(c.min)}" y2="${y(c.max)}" stroke="var(--ink)" stroke-width="1.5" opacity=".7"/><line x1="${x+cw/2-6}" x2="${x+cw/2+6}" y1="${y(c.max)}" y2="${y(c.max)}" stroke="var(--ink)" stroke-width="1.5" opacity=".7"/>`;
+      if(c.med>=0.5)s+=`<text x="${x+cw/2}" y="${Math.min(y(c.max??c.med),y(c.med))-6}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--ink)">${esc(inch(c.med))}</text>`;
+    }
+    s+=`<text x="${x+cw/2}" y="${H-12}" text-anchor="middle" font-size="${narrow?11:13}" fill="var(--mute)">${esc(dayLab(c.ds,true))}</text>`;
+  });
+  svg.innerHTML=s;
+}
+
+// ---------- detail sheet ----------
+function openSheet(i){
+  const x=results[i]; current=x;
+  $('#sname').textContent=x.r.name;
+  $('#smeta').textContent=`${x.r.region} · ${fmtH(x.r.drive)} drive · forecast at ${x.r.mid.toLocaleString()} ft (mid-mountain)`;
+  const days=x.win;
+  $('#stable').innerHTML=`<table><thead><tr><th>Model</th><th>Prior 3d</th>${days.map(d=>`<th>${esc(dayLab(d))}</th>`).join('')}<th>Window</th><th>High</th><th>Gust</th></tr></thead><tbody>`+
+    x.per.map(p=>`<tr><td>${esc(p.label)}</td><td>${inch(p.pre)}</td>${p.days.slice(3).map(v=>`<td>${inch(v)}</td>`).join('')}<td><b>${inch(p.win)}</b></td><td>${p.hi==null?'–':Math.round(p.hi)+'°'}</td><td>${p.gust==null?'–':Math.round(p.gust)}</td></tr>`).join('')+
+    `<tr class="med"><td>Median</td><td>${inch(x.recent)}</td>${x.chart.slice(3).map(c=>`<td>${inch(c.med)}</td>`).join('')}<td>${inch(x.snow)}</td><td>${x.hi==null?'–':Math.round(x.hi)+'°'}</td><td>${x.gust==null?'–':Math.round(x.gust)}</td></tr></tbody></table>`;
+  $('#smeta').textContent+=x.r.pass?` · ${passNames(x.r)}`:'';
+  const ob=x.ob, so=$('#sobs');
+  if(ob&&ob.series?.length){
+    so.innerHTML=`<p>${esc(ob.station.name)} SNOTEL station, ${esc(ob.station.mi)} mi from the resort at ${esc(Number(ob.station.elev||0).toLocaleString())} ft. Daily readings, so a storm that's falling right now won't show up until tomorrow.</p>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Snow depth</th><th>Change</th><th>Water in snowpack</th></tr></thead><tbody>`+
+    ob.series.slice().reverse().map((s,k,a)=>{const prev=a[k+1]?.depth;const ch=s.depth!=null&&prev!=null?s.depth-prev:null;
+      return `<tr><td>${esc(dayLab(s.date))}</td><td>${inch(s.depth)}</td><td>${ch==null?'–':(ch>0?'+':'')+ch+'″'}</td><td>${s.swe==null?'–':esc(s.swe.toFixed(1))+'″'}</td></tr>`}).join('')+`</tbody></table></div>`;
+  }else so.textContent=!serverOn?'Start the app with "node server.js" to pull measured snow.':CANADA.has(x.r.region)?'No SNOTEL stations in Canada. BC\'s automated snow pillows would be the source to add.':'No SNOTEL station close enough to this resort.';
+  const sh=$('#sheet'); sh.classList.add('on'); sh.setAttribute('aria-hidden','false'); $('#x').focus();
+  loadNws(x); loadChatSheet(x);
+}
+function closeSheet(){const sh=$('#sheet');sh.classList.remove('on');sh.setAttribute('aria-hidden','true');current=null}
+$('#x').addEventListener('click',closeSheet);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&current)closeSheet()});
+
+async function loadNws(x){
+  const box=$('#snws');
+  if(CANADA.has(x.r.region)){box.textContent='The NWS only covers US resorts. Environment Canada is a good next source to add here.';return}
+  box.textContent='Loading the NWS point forecast…';
+  try{
+    const pt=await (await fetch(`https://api.weather.gov/points/${x.r.lat.toFixed(4)},${x.r.lon.toFixed(4)}`)).json();
+    const fc=await (await fetch(pt.properties.forecast)).json();
+    if(current!==x)return;
+    const per=(fc.properties?.periods||[]).slice(0,6);
+    box.innerHTML=per.map(p=>`<p class="per"><b>${esc(p.name)}</b>${esc(p.detailedForecast)}</p>`).join('')+`<details><summary>Forecaster discussion (${esc(pt.properties.cwa)})</summary><pre id="afd">Loading…</pre></details>`;
+    box.querySelector('details').addEventListener('toggle',async e=>{
+      const pre=$('#afd'); if(!e.target.open||pre.dataset.done)return; pre.dataset.done=1;
+      try{const l=await (await fetch(`https://api.weather.gov/products/types/AFD/locations/${pt.properties.cwa}`)).json();
+        const p=await (await fetch(l['@graph'][0]['@id'])).json(); pre.textContent=p.productText}
+      catch(err){pre.textContent='Could not load the discussion: '+err.message}
+    });
+  }catch(e){if(current===x)box.textContent='NWS did not answer: '+e.message}
+}
+
+// ---------- chatter (needs server.js) ----------
+function chatText(x){
+  if(!x.chat)return '';
+  if(x.chat.error)return '';
+  if(!x.chat.count)return 'No recent posts';
+  const s=x.chat.sentiment, w=s>0.25?'sounds good':s<-0.25?'sounds rough':'mixed';
+  return `${x.chat.count} recent posts, ${w}`;
+}
+async function getChat(x){
+  if(x.chat)return x.chat;
+  const res=await fetch('/api/chatter?name='+encodeURIComponent(x.r.name));
+  x.chat=await res.json(); return x.chat;
+}
+async function chatterTop(){
+  if(!serverOn)return;
+  const top=results.slice(0,6);
+  for(const x of top){
+    try{await getChat(x)}catch(e){x.chat={error:e.message}}
+    if(x.chat&&!x.chat.error&&x.chat.count)x.score=x.raw*(1+0.08*clamp(x.chat.sentiment,-1,1));
+  }
+  results.sort((a,b)=>b.score-a.score); render();
+  document.querySelectorAll('.chat[data-c]').forEach(el=>{const s=results[+el.dataset.c]?.chat?.sentiment;if(s>0.25)el.classList.add('pos');else if(s<-0.25)el.classList.add('neg')});
+}
+async function loadChatSheet(x){
+  const box=$('#schat');
+  if(!serverOn){box.textContent='Start the app with "node server.js" to pull Reddit posts. Browsers can\'t read Reddit directly.';return}
+  box.textContent='Reading recent posts…';
+  try{
+    const c=await getChat(x); if(current!==x)return;
+    if(c.error){box.textContent='Chatter unavailable: '+c.error;return}
+    if(!c.count){box.textContent='Nobody has posted about it in the last week.';return}
+    box.innerHTML=(c.summary?`<p><b>Summary:</b> ${esc(c.summary)}</p>`:'')+c.posts.map(p=>`<a class="post" href="${/^https:\/\//.test(p.url)?esc(p.url):'#'}" target="_blank" rel="noopener">${esc(p.title)}<br><small>r/${esc(p.sub)} · ${esc(p.age)} · ${p.mood>0?'positive':p.mood<0?'negative':'neutral'}</small></a>`).join('');
+  }catch(e){box.textContent='Chatter unavailable: '+e.message}
+}
+
+// ---------- share ----------
+// Shares the bare app link: each friend's location and passes stay in their own browser.
+if(serverOn&&!/^(localhost|127\.)/.test(location.hostname)){
+  const btn=$('#share'), msg=$('#sharemsg'); btn.hidden=false;
+  btn.addEventListener('click',async()=>{
+    const url=location.origin+'/';
+    if(navigator.share){try{await navigator.share({title:'Powder Finder',text:'Where the snow is, ranked by how far you can drive.',url});return}catch(e){if(e.name==='AbortError')return}}
+    try{await navigator.clipboard.writeText(url);msg.textContent='Link copied.'}
+    catch(e){msg.textContent=url}
+    setTimeout(()=>{msg.textContent=''},6000);
+  });
+}
+
+if(loc)run();
+}
+</script>
+</body>
+</html>

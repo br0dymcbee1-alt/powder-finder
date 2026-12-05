@@ -1,0 +1,13 @@
+{
+  "name": "powder-finder",
+  "version": "0.2.0",
+  "description": "Ski weather app that ranks reachable resorts using multiple forecast models, SNOTEL measurements, NWS and Reddit chatter.",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
